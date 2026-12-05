@@ -1,0 +1,6 @@
+{
+  "name": "YT Bible",
+  "description": "Dashboard analisis skrip YouTube Shorts untuk membedah pola viral, struktur naskah, dan riset niche.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

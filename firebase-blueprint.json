@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "UserProfilePrivate": {
+      "title": "UserProfilePrivate",
+      "description": "Isolated private PII profile for an authenticated YT Bible user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "createdAt", "updatedAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user viral/flop scoring threshold configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "viralThreshold": { "type": "number" },
+        "flopThreshold": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "viralThreshold", "flopThreshold", "updatedAt"]
+    },
+    "ChannelRecord": {
+      "title": "ChannelRecord",
+      "description": "Tracked YouTube Shorts channel belonging to a user workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "handle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "url": { "type": "string", "maxLength": 500 },
+        "avatarUrl": { "type": "string", "maxLength": 1000 },
+        "subscriberText": { "type": "string", "maxLength": 80 },
+        "totalVideosOnChannel": { "type": "integer" },
+        "subs": { "type": "integer" },
+        "niche": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "language": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "videoCount": { "type": "integer" },
+        "viralCount": { "type": "integer" },
+        "flopCount": { "type": "integer" },
+        "transcribedCount": { "type": "integer" },
+        "scoredCount": { "type": "integer" },
+        "dissectedCount": { "type": "integer" },
+        "lastScrapedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "handle",
+        "niche",
+        "language",
+        "subs",
+        "videoCount",
+        "viralCount",
+        "flopCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoRecord": {
+      "title": "VideoRecord",
+      "description": "Scraped YouTube Shorts video metadata and scoring summary.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "views": { "type": "integer" },
+        "duration": { "type": "integer" },
+        "publishedAt": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "relScore": { "type": "number" },
+        "label": { "type": "string", "enum": ["viral", "semi_viral", "ok", "normal", "flop"] },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "transcriptQuality": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "channelId",
+        "title",
+        "views",
+        "duration",
+        "publishedAt",
+        "relScore",
+        "label",
+        "topic",
+        "transcriptQuality",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VideoDetailRecord": {
+      "title": "VideoDetailRecord",
+      "description": "Transcript, view snapshots, script dissection, and Gemini Decision score for a video.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "channelId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "transcript": { "type": "string", "maxLength": 20000 },
+        "snapshots": { "type": "array" },
+        "dissection": { "type": "object" },
+        "decisionScore": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "videoId", "channelId", "transcript", "snapshots", "updatedAt"]
+    },
+    "BibleRecord": {
+      "title": "BibleRecord",
+      "description": "Synthesized YT Bible rules, beat blueprint, and markdown playbook.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "scope": { "type": "string", "enum": ["global", "niche", "channel"] },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "markdown": { "type": "string", "maxLength": 50000 },
+        "rules": { "type": "array" },
+        "blueprint": { "type": "array" },
+        "generatedAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "scope", "markdown", "rules", "blueprint", "generatedAt", "updatedAt"]
+    },
+    "NicheAnalysisRecord": {
+      "title": "NicheAnalysisRecord",
+      "description": "Evaluated niche opportunity metrics, subtopics, and Decision API scoring.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "niche": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "demand": { "type": "number" },
+        "hitRate": { "type": "number" },
+        "saturation": { "type": "number" },
+        "fit": { "type": "number" },
+        "score": { "type": "number" },
+        "topTopics": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "niche",
+        "demand",
+        "hitRate",
+        "saturation",
+        "fit",
+        "score",
+        "topTopics",
+        "updatedAt"
+      ]
+    },
+    "JobRecord": {
+      "title": "JobRecord",
+      "description": "Execution record and logs for channel scraping, transcription, scoring, and dissection jobs.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["scrape", "transcribe", "score", "dissect", "aggregate", "build_bible", "niche"] },
+        "channelId": { "type": "string", "maxLength": 128 },
+        "channelName": { "type": "string", "maxLength": 160 },
+        "niche": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["queued", "running", "done", "failed"] },
+        "progress": { "type": "number" },
+        "log": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "status", "progress", "log", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfilePrivate" },
+      "description": "Private user PII document (email, profile metadata) strictly accessible only by owner."
+    },
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "User scoring threshold settings."
+    },
+    "/users/{userId}/channels/{channelId}": {
+      "schema": { "$ref": "#/entities/ChannelRecord" },
+      "description": "User-owned YouTube Shorts channels."
+    },
+    "/users/{userId}/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoRecord" },
+      "description": "Scraped and scored YouTube Shorts videos belonging to the user."
+    },
+    "/users/{userId}/videoDetails/{videoId}": {
+      "schema": { "$ref": "#/entities/VideoDetailRecord" },
+      "description": "Video transcripts, view snapshots, and AI script dissections."
+    },
+    "/users/{userId}/bibles/{bibleId}": {
+      "schema": { "$ref": "#/entities/BibleRecord" },
+      "description": "Generated YT Bible rules and playbooks per scope."
+    },
+    "/users/{userId}/niches/{nicheId}": {
+      "schema": { "$ref": "#/entities/NicheAnalysisRecord" },
+      "description": "User-saved niche evaluations and calibrated scores."
+    },
+    "/users/{userId}/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobRecord" },
+      "description": "Pipeline execution history and step logs."
+    }
+  }
+}

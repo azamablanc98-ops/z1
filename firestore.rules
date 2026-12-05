@@ -1,0 +1,315 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidPrivateProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'email', 'displayName', 'photoUrl', 'createdAt', 'updatedAt']) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.email is string && data.email.size() > 0 && data.email.size() <= 254 &&
+        (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 120)) &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll(['ownerId', 'viralThreshold', 'flopThreshold', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'viralThreshold', 'flopThreshold', 'updatedAt']) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.viralThreshold is number && data.viralThreshold >= 1.1 && data.viralThreshold <= 100 &&
+        data.flopThreshold is number && data.flopThreshold >= 0.01 && data.flopThreshold < data.viralThreshold &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChannel(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'handle', 'niche', 'language',
+          'subs', 'videoCount', 'viralCount', 'flopCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'handle', 'description', 'url', 'avatarUrl',
+          'subscriberText', 'totalVideosOnChannel', 'subs', 'niche', 'language',
+          'videoCount', 'viralCount', 'flopCount', 'transcribedCount',
+          'scoredCount', 'dissectedCount', 'lastScrapedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 160 &&
+        data.handle is string && data.handle.size() > 0 && data.handle.size() <= 120 &&
+        (!('description' in data) || data.description == null || (data.description is string && data.description.size() <= 2000)) &&
+        (!('url' in data) || data.url == null || (data.url is string && data.url.size() <= 500)) &&
+        (!('avatarUrl' in data) || data.avatarUrl == null || (data.avatarUrl is string && data.avatarUrl.size() <= 1000)) &&
+        (!('subscriberText' in data) || data.subscriberText == null || (data.subscriberText is string && data.subscriberText.size() <= 80)) &&
+        (!('totalVideosOnChannel' in data) || data.totalVideosOnChannel == null || (data.totalVideosOnChannel is int && data.totalVideosOnChannel >= 0)) &&
+        data.subs is int && data.subs >= 0 &&
+        data.niche is string && data.niche.size() > 0 && data.niche.size() <= 120 &&
+        data.language is string && data.language.size() > 0 && data.language.size() <= 16 &&
+        data.videoCount is int && data.videoCount >= 0 &&
+        data.viralCount is int && data.viralCount >= 0 &&
+        data.flopCount is int && data.flopCount >= 0 &&
+        (!('transcribedCount' in data) || data.transcribedCount == null || (data.transcribedCount is int && data.transcribedCount >= 0)) &&
+        (!('scoredCount' in data) || data.scoredCount == null || (data.scoredCount is int && data.scoredCount >= 0)) &&
+        (!('dissectedCount' in data) || data.dissectedCount == null || (data.dissectedCount is int && data.dissectedCount >= 0)) &&
+        (!('lastScrapedAt' in data) || data.lastScrapedAt == null || (data.lastScrapedAt is string && data.lastScrapedAt.size() <= 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVideo(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'channelId', 'title', 'views', 'duration',
+          'publishedAt', 'relScore', 'label', 'topic', 'transcriptQuality',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'channelId', 'title', 'views', 'duration',
+          'publishedAt', 'relScore', 'label', 'topic', 'transcriptQuality',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.channelId) &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+        data.views is int && data.views >= 0 &&
+        data.duration is int && data.duration >= 0 &&
+        data.publishedAt is string && data.publishedAt.size() > 0 && data.publishedAt.size() <= 64 &&
+        data.relScore is number && data.relScore >= 0 &&
+        data.label in ['viral', 'semi_viral', 'ok', 'normal', 'flop'] &&
+        data.topic is string && data.topic.size() > 0 && data.topic.size() <= 120 &&
+        data.transcriptQuality is number && data.transcriptQuality >= 0 && data.transcriptQuality <= 1 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVideoDetail(data, userId) {
+      return data.keys().hasAll(['ownerId', 'videoId', 'channelId', 'transcript', 'snapshots', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'videoId', 'channelId', 'transcript', 'snapshots', 'dissection', 'decisionScore', 'updatedAt']) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.videoId) &&
+        isValidId(data.channelId) &&
+        data.transcript is string && data.transcript.size() <= 20000 &&
+        data.snapshots is list && data.snapshots.size() <= 60 &&
+        (data.snapshots.size() == 0 || data.snapshots[0] is map) &&
+        (!('dissection' in data) || data.dissection == null || data.dissection is map) &&
+        (!('decisionScore' in data) || data.decisionScore == null || data.decisionScore is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBible(data, userId) {
+      return data.keys().hasAll(['ownerId', 'scope', 'markdown', 'rules', 'blueprint', 'generatedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'scope', 'targetId', 'markdown', 'rules', 'blueprint', 'generatedAt', 'updatedAt']) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.scope in ['global', 'niche', 'channel'] &&
+        (!('targetId' in data) || data.targetId == null || (data.targetId is string && data.targetId.size() <= 128)) &&
+        data.markdown is string && data.markdown.size() <= 50000 &&
+        data.rules is list && data.rules.size() <= 50 &&
+        (data.rules.size() == 0 || data.rules[0] is map) &&
+        data.blueprint is list && data.blueprint.size() <= 20 &&
+        (data.blueprint.size() == 0 || data.blueprint[0] is map) &&
+        data.generatedAt is string && data.generatedAt.size() > 0 && data.generatedAt.size() <= 64 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNiche(data, userId) {
+      return data.keys().hasAll(['ownerId', 'niche', 'demand', 'hitRate', 'saturation', 'fit', 'score', 'topTopics', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'niche', 'demand', 'hitRate', 'saturation', 'fit', 'score', 'topTopics', 'decisionSummary', 'updatedAt']) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.niche is string && data.niche.size() > 0 && data.niche.size() <= 120 &&
+        data.demand is number && data.demand >= 0 && data.demand <= 100 &&
+        data.hitRate is number && data.hitRate >= 0 && data.hitRate <= 100 &&
+        data.saturation is number && data.saturation >= 0 && data.saturation <= 100 &&
+        data.fit is number && data.fit >= 0 && data.fit <= 100 &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        data.topTopics is list && data.topTopics.size() <= 20 &&
+        (data.topTopics.size() == 0 || data.topTopics[0] is map) &&
+        (!('decisionSummary' in data) || data.decisionSummary == null || data.decisionSummary is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJob(data, userId) {
+      return data.keys().hasAll(['ownerId', 'type', 'status', 'progress', 'log', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'type', 'channelId', 'channelName', 'niche', 'status', 'progress', 'log', 'createdAt', 'updatedAt']) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.type in ['scrape', 'transcribe', 'score', 'dissect', 'aggregate', 'build_bible', 'niche'] &&
+        (!('channelId' in data) || data.channelId == null || (data.channelId is string && data.channelId.size() <= 128)) &&
+        (!('channelName' in data) || data.channelName == null || (data.channelName is string && data.channelName.size() <= 160)) &&
+        (!('niche' in data) || data.niche == null || (data.niche is string && data.niche.size() <= 120)) &&
+        data.status in ['queued', 'running', 'done', 'failed'] &&
+        data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+        data.log is list && data.log.size() <= 100 &&
+        (data.log.size() == 0 || data.log[0] is string) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules (Master Gate & Owner Isolation)
+    match /users/{userId}/private/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId) && existing().userId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(docId) &&
+        isValidPrivateProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(docId) &&
+        isValidPrivateProfile(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']) &&
+        incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /users/{userId}/settings/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(docId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(docId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['viralThreshold', 'flopThreshold', 'updatedAt']) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time;
+      allow delete: if isOwner(userId) && isValidId(docId);
+    }
+
+    match /users/{userId}/channels/{channelId} {
+      allow get: if isOwner(userId) && isValidId(channelId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(channelId) &&
+        isValidChannel(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(channelId) &&
+        isValidChannel(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'niche', 'avatarUrl', 'subscriberText', 'subs', 'totalVideosOnChannel', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['videoCount', 'viralCount', 'flopCount', 'transcribedCount', 'scoredCount', 'dissectedCount', 'lastScrapedAt', 'updatedAt'])
+        );
+      allow delete: if isOwner(userId) && isValidId(channelId);
+    }
+
+    match /users/{userId}/videos/{videoId} {
+      allow get: if isOwner(userId) && isValidId(videoId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(videoId) &&
+        isValidVideo(incoming(), userId) &&
+        exists(/databases/$(database)/documents/users/$(userId)/channels/$(incoming().channelId)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(videoId) &&
+        isValidVideo(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().channelId == existing().channelId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['views', 'duration', 'relScore', 'label', 'topic', 'transcriptQuality', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(videoId);
+    }
+
+    match /users/{userId}/videoDetails/{videoId} {
+      allow get: if isOwner(userId) && isValidId(videoId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(videoId) &&
+        isValidVideoDetail(incoming(), userId) &&
+        exists(/databases/$(database)/documents/users/$(userId)/channels/$(incoming().channelId)) &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(videoId) &&
+        isValidVideoDetail(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().videoId == existing().videoId &&
+        incoming().channelId == existing().channelId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['transcript', 'dissection', 'decisionScore', 'snapshots', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(videoId);
+    }
+
+    match /users/{userId}/bibles/{bibleId} {
+      allow get: if isOwner(userId) && isValidId(bibleId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(bibleId) &&
+        isValidBible(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(bibleId) &&
+        isValidBible(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().scope == existing().scope &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['markdown', 'rules', 'blueprint', 'generatedAt', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(bibleId);
+    }
+
+    match /users/{userId}/niches/{nicheId} {
+      allow get: if isOwner(userId) && isValidId(nicheId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(nicheId) &&
+        isValidNiche(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(nicheId) &&
+        isValidNiche(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['demand', 'hitRate', 'saturation', 'fit', 'score', 'topTopics', 'decisionSummary', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(nicheId);
+    }
+
+    match /users/{userId}/jobs/{jobId} {
+      allow get: if isOwner(userId) && isValidId(jobId);
+      allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isOwner(userId) && isValidId(jobId) &&
+        isValidJob(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(jobId) &&
+        isValidJob(incoming(), userId) &&
+        !(existing().status in ['done', 'failed']) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().type == existing().type &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'progress', 'log', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(jobId);
+    }
+  }
+}
